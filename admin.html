@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bappy Reaction Pro — Admin</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6ff;color:#172033;font:15px Arial,sans-serif;padding:22px}
+.wrap{max-width:760px;margin:auto}h1{font-size:25px;margin:8px 0}p{color:#65718a}.card{background:white;border-radius:18px;padding:20px;margin:18px 0;box-shadow:0 5px 24px #1d355710}
+input,button{font:inherit;border-radius:12px;padding:13px;border:1px solid #d9dfeb}input{width:100%;margin:8px 0 12px}button{background:#2563eb;color:white;border:0;font-weight:700;cursor:pointer;margin:5px 4px 5px 0}button.gray{background:#e8edf7;color:#24324a}button.red{background:#dc3545}.hidden{display:none}.emoji{display:inline-flex;align-items:center;gap:8px;margin:7px 15px 7px 0}.row{display:flex;gap:8px;align-items:center}.row input{flex:1}.item{padding:12px;border:1px solid #e5e9f1;border-radius:12px;margin:8px 0}.muted{font-size:13px;color:#68758d}#notice{white-space:pre-wrap;color:#b42318}
+</style>
+</head>
+<body><main class="wrap">
+<h1>🤖 BAPPY REACTION PRO</h1><p>Advanced Telegram Reaction Control Center</p>
+<section class="card" id="login">
+<h3>Admin Login</h3><p>Enter the ADMIN_PASSWORD configured in Vercel environment variables.</p>
+<input id="password" type="password" placeholder="Admin password">
+<button onclick="login()">Secure Login</button><div id="notice"></div>
+</section>
+<div id="panel" class="hidden">
+<section class="card">
+<h3>Reaction Settings</h3>
+<label class="emoji"><input type="checkbox" value="❤️" checked> ❤️</label>
+<label class="emoji"><input type="checkbox" value="🔥" checked> 🔥</label>
+<label class="emoji"><input type="checkbox" value="👍" checked> 👍</label>
+<label class="emoji"><input type="checkbox" value="😍" checked> 😍</label><br>
+<label><input id="auto" type="checkbox" checked style="width:auto"> Enable automatic reactions</label><br>
+<button onclick="save()">Save Settings</button>
+<button class="gray" onclick="setWebhook()">Set Telegram Webhook</button>
+</section>
+<section class="card">
+<h3>Manage Channels</h3>
+<div class="row"><input id="channel" placeholder="@channelusername or -100..."><button onclick="addChannel()">Add</button></div>
+<div id="channels"></div>
+</section>
+<section class="card">
+<h3>Manual Reaction</h3>
+<input id="manualChannel" placeholder="Channel numeric ID (e.g. -100...)">
+<input id="messageId" placeholder="Message ID" inputmode="numeric">
+<select id="manualEmoji"><option>❤️</option><option>🔥</option><option>👍</option><option>😍</option></select>
+<button onclick="react()">Send Reaction</button>
+<p class="muted">The bot must be an administrator in the channel and have permission to post reactions.</p>
+</section>
+<section class="card"><h3>Recent Logs</h3><div id="logs"></div></section>
+</div></main>
+<script>
+let pass="", state={};
+async function call(action,extra={}) {
+ const r=await fetch("/api/admin",{method:"POST",headers:{"content-type":"application/json","x-admin-password":pass},body:JSON.stringify({action,...extra})});
+ const d=await r.json(); if(!r.ok||!d.ok) throw new Error(d.error||"Request failed"); return d;
+}
+function msg(s){document.getElementById("notice").textContent=s}
+async function login(){pass=document.getElementById("password").value;try{await refresh();document.getElementById("login").classList.add("hidden");document.getElementById("panel").classList.remove("hidden")}catch(e){msg(e.message)}}
+async function refresh(){const d=await call("get");state=d.config||{};document.getElementById("auto").checked=!!state.autoEnabled;document.querySelectorAll('.emoji input').forEach(x=>x.checked=(state.emojis||[]).includes(x.value));renderChannels();renderLogs(d.logs||[])}
+function renderChannels(){const box=document.getElementById("channels");box.innerHTML="";Object.values(state.channels||{}).forEach(c=>{const el=document.createElement("div");el.className="item";const title=document.createElement("b");title.textContent=c.title+" ("+c.id+") ";el.append(title);const status=document.createElement("span");status.textContent=c.enabled?"Enabled":"Disabled";el.append(status);const toggle=document.createElement("button");toggle.className="gray";toggle.textContent=c.enabled?"Disable":"Enable";toggle.onclick=()=>toggleChannel(c.id,!c.enabled);el.append(toggle);const del=document.createElement("button");del.className="red";del.textContent="Remove";del.onclick=()=>removeChannel(c.id);el.append(del);box.append(el)})}
+function renderLogs(logs){const box=document.getElementById("logs");box.innerHTML="";logs.slice(-30).reverse().forEach(l=>{const el=document.createElement("div");el.className="item";el.textContent=new Date(l.createdAt||Date.now()).toLocaleString()+" — "+l.message;box.append(el)})}
+async function save(){try{const emojis=[...document.querySelectorAll('.emoji input:checked')].map(x=>x.value);await call("save",{emojis,autoEnabled:document.getElementById("auto").checked});await refresh();msg("Settings saved")}catch(e){msg(e.message)}}
+async function setWebhook(){try{await call("setWebhook");msg("Webhook configured")}catch(e){msg(e.message)}}
+async function addChannel(){try{await call("addChannel",{channel:document.getElementById("channel").value});document.getElementById("channel").value="";await refresh()}catch(e){msg(e.message)}}
+async function removeChannel(channelId){try{await call("removeChannel",{channelId});await refresh()}catch(e){msg(e.message)}}
+async function toggleChannel(channelId,enabled){try{await call("toggleChannel",{channelId,enabled});await refresh()}catch(e){msg(e.message)}}
+async function react(){try{await call("react",{channelId:document.getElementById("manualChannel").value,messageId:document.getElementById("messageId").value,emoji:document.getElementById("manualEmoji").value});msg("Reaction sent")}catch(e){msg(e.message)}}
+</script></body></html>

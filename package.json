@@ -1,0 +1,10 @@
+{
+  "name": "bappy-reaction-pro",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Telegram channel reaction bot with Firebase Realtime Database",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "firebase-admin": "^13.5.0"
+  }
+}
