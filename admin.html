@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bappy Reaction Pro — Admin</title>
+<style>
+:root{font-family:Inter,system-ui,Arial,sans-serif;color:#172033;background:#f4f7fb}
+*{box-sizing:border-box}body{margin:0}.wrap{max-width:1050px;margin:auto;padding:24px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
+.brand{font-size:21px;font-weight:850;letter-spacing:-.5px}.sub{color:#718096;font-size:13px}
+.card{background:white;border:1px solid #e6ebf2;border-radius:18px;padding:20px;box-shadow:0 8px 28px #1720330a;margin-bottom:16px}
+h2{font-size:17px;margin:0 0 14px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.stat{padding:16px;background:#f7f9fc;border-radius:13px}.stat b{display:block;font-size:25px;margin-top:5px}
+input{width:100%;padding:12px 13px;border:1px solid #dce3ed;border-radius:11px;font:inherit;margin:7px 0 12px;outline:none}
+input:focus{border-color:#4778e6;box-shadow:0 0 0 3px #4778e61a}
+button{border:0;border-radius:11px;padding:11px 15px;font:inherit;font-weight:700;cursor:pointer;background:#245fe8;color:white}
+button.secondary{background:#edf2fb;color:#23324c}button.danger{background:#fff0f0;color:#c33}
+button:disabled{opacity:.5;cursor:not-allowed}.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.emoji{display:inline-flex;align-items:center;gap:8px;padding:10px 13px;background:#f4f6fa;border:1px solid #e4e9f1;border-radius:12px;margin:3px;cursor:pointer}
+.emoji input{width:auto;margin:0}.channel,.log{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #edf0f5}
+.log small{color:#78869b}.hidden{display:none!important}.muted{color:#718096;font-size:13px}.notice{padding:11px 13px;border-radius:10px;background:#eef5ff;color:#2855a4;margin:12px 0;font-size:13px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#18243a;color:white;padding:12px 18px;border-radius:12px;display:none;max-width:90%;z-index:5}
+@media(max-width:650px){.wrap{padding:15px}.grid{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}.card{padding:16px}}
+</style></head>
+<body><div class="wrap">
+<header><div><div class="brand">🤖 BAPPY REACTION PRO</div><div class="sub">Advanced Telegram Reaction Control Center</div></div><button id="logout" class="secondary hidden">Log out</button></header>
+<section id="login" class="card"><h2>Admin Login</h2><p class="muted">Enter the ADMIN_PASSWORD configured in Vercel environment variables.</p><input id="password" type="password" placeholder="Admin password"><button id="loginBtn">Secure Login</button></section>
+<main id="app" class="hidden">
+<div class="grid">
+<div class="stat"><span class="muted">Managed Channels</span><b id="channelCount">0</b></div>
+<div class="stat"><span class="muted">Auto Reaction</span><b id="autoState">OFF</b></div>
+</div>
+<section class="card"><h2>⚡ Reaction Settings</h2><label class="emoji"><input type="checkbox" value="❤️" checked> ❤️</label><label class="emoji"><input type="checkbox" value="🔥" checked> 🔥</label><label class="emoji"><input type="checkbox" value="👍" checked> 👍</label><label class="emoji"><input type="checkbox" value="😍" checked> 😍</label>
+<p class="muted">Choose one or more emoji as a pool. The bot picks one emoji from this pool for each post (Telegram bots can set one reaction per message).</p>
+<label class="row"><input id="autoEnabled" type="checkbox" style="width:auto;margin:0"> <b>Enable automatic reaction for new channel posts</b></label><br><button id="saveSettings">Save Settings</button>
+</section>
+<section class="card"><h2>📡 Channel Manager</h2><div class="grid"><div><label class="muted">Channel @username or numeric chat ID</label><input id="chatId" placeholder="@YourChannel or -1001234567890"></div><div><label class="muted">Channel name (optional)</label><input id="channelTitle" placeholder="My Telegram Channel"></div></div><button id="addChannel">Add Channel</button><div class="notice">First add this bot as an administrator in the channel and allow it to manage messages/reactions as required by Telegram.</div><div id="channels"></div></section>
+<section class="card"><h2>🎯 Manual Reaction</h2><div class="grid"><div><label class="muted">Channel chat ID / @username</label><input id="manualChat" placeholder="@YourChannel or -100..."></div><div><label class="muted">Message ID</label><input id="messageId" type="number" min="1" placeholder="123"></div></div><button id="manualReact">Send Selected Reactions</button><p class="muted">Use the post's message ID, not the full t.me link.</p></section>
+<section class="card"><h2>🔗 Telegram Webhook</h2><p class="muted">After deployment and environment variables are set, use this once to connect Telegram to your Vercel URL.</p><button id="setupWebhook">Configure Webhook</button></section>
+<section class="card"><h2>🧾 Activity Logs</h2><div id="logs"><span class="muted">No activity yet.</span></div></section>
+</main></div><div id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);let password=sessionStorage.getItem("bappy_admin_password")||"",config=null;
+function toast(t){$("toast").textContent=t;$("toast").style.display="block";setTimeout(()=>$("toast").style.display="none",3200)}
+async function api(method="GET",body){const r=await fetch("/api/admin",{method,headers:{"Content-Type":"application/json","Authorization":"Bearer "+password},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw Error(d.error||"Request failed");return d}
+function selected(){return [...document.querySelectorAll(".emoji input:checked")].map(x=>x.value)}
+function show(){ $("login").classList.add("hidden");$("app").classList.remove("hidden");$("logout").classList.remove("hidden")}
+function render(d){config=d.config;$("channelCount").textContent=config.channels.length;$("autoState").textContent=config.autoEnabled?"ON":"OFF";$("autoEnabled").checked=config.autoEnabled;document.querySelectorAll(".emoji input").forEach(x=>x.checked=config.emojis.includes(x.value));
+$("channels").innerHTML=config.channels.map(c=>`<div class="channel"><div><b>${esc(c.title)}</b><div class="muted">${esc(c.chatId)}</div></div><button class="danger" data-remove="${esc(c.chatId)}">Remove</button></div>`).join("")||'<p class="muted">No channels added yet.</p>';
+$("logs").innerHTML=(d.logs||[]).map(l=>`<div class="log"><span>${esc(l.message)}</span><small>${new Date(l.at).toLocaleString()}</small></div>`).join("")||'<span class="muted">No activity yet.</span>';
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function refresh(){const d=await api();render(d)}
+$("loginBtn").onclick=async()=>{password=$("password").value;try{await refresh();sessionStorage.setItem("bappy_admin_password",password);show();toast("Login successful");}catch(e){toast(e.message)}};
+$("logout").onclick=()=>{sessionStorage.removeItem("bappy_admin_password");password="";location.reload()};
+$("saveSettings").onclick=async()=>{try{const d=await api("POST",{action:"save",autoEnabled:$("autoEnabled").checked,emojis:selected()});render({...d,logs:[]});toast("Settings saved");}catch(e){toast(e.message)}};
+$("addChannel").onclick=async()=>{try{const d=await api("POST",{action:"addChannel",chatId:$("chatId").value,title:$("channelTitle").value});$("chatId").value="";$("channelTitle").value="";render({...d,logs:[]});toast("Channel added");}catch(e){toast(e.message)}};
+$("channels").onclick=async e=>{const id=e.target.dataset.remove;if(!id)return;try{const d=await api("POST",{action:"removeChannel",chatId:id});render({...d,logs:[]});toast("Channel removed");}catch(x){toast(x.message)}};
+$("manualReact").onclick=async()=>{try{const d=await api("POST",{action:"manualReact",chatId:$("manualChat").value,messageId:$("messageId").value,emojis:selected()});toast(d.message||"Done");}catch(e){toast(e.message)}};
+$("setupWebhook").onclick=async()=>{try{const d=await api("POST",{action:"setupWebhook"});toast(d.message||"Webhook configured");}catch(e){toast(e.message)}};
+if(password){refresh().then(show).catch(()=>{sessionStorage.removeItem("bappy_admin_password");password=""})}
+</script></body></html>
